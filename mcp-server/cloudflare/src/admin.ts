@@ -1,10 +1,9 @@
-import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
+import { McpServer } from '@modelcontextprotocol/server';
 import { registerHubTools } from './core/tools';
 import { GitHubStorage } from './storage/github';
 
 export type Secrets = {
   GITHUB_TOKEN?: string;
-  MCP_ADMIN_TOKEN?: string;
   GITHUB_REPO_OWNER?: string;
   GITHUB_REPO_NAME?: string;
 };
@@ -16,7 +15,7 @@ export function createGitHubMcpServer(
   if (!env.GITHUB_TOKEN) throw new Error('GITHUB_TOKEN is not configured');
   const server = new McpServer(
     {
-      name: 'my-hub-secure',
+      name: 'my-hub',
       version: '0.5.0',
       description: 'My Hub: GitHub-backed knowledge, reusable agent skills and modes.'
     },
@@ -41,18 +40,4 @@ export function createGitHubMcpServer(
     delete: scopes.includes('hub:delete')
   });
   return server;
-}
-
-/** Legacy bearer-protected endpoint. Cloudflare routes and authentication remain here. */
-export async function serveAdminMcp(request: Request, env: Secrets): Promise<Response> {
-  if (!env.MCP_ADMIN_TOKEN || !env.GITHUB_TOKEN) {
-    return new Response('Admin MCP not configured', { status: 503 });
-  }
-  if (request.headers.get('authorization') !== `Bearer ${env.MCP_ADMIN_TOKEN}`) {
-    return new Response('Unauthorized', {
-      status: 401,
-      headers: { 'WWW-Authenticate': 'Bearer realm="my-hub-admin"', 'Cache-Control': 'no-store' }
-    });
-  }
-  return createMcpHandler(() => createGitHubMcpServer(env)).fetch(request);
 }
