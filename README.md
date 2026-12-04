@@ -1,6 +1,6 @@
 # My Hub
 
-**My Hub** (formerly Personal Hub) is a private, centralized repository for personal plans, tasks, lists, procedures, knowledge, AI agent skills, workflows, and scripts.
+**My Hub** is a private, centralized repository for personal plans, tasks, lists, procedures, knowledge, AI agent skills, workflows, and scripts.
 
 ## Repository structure
 
@@ -19,27 +19,18 @@ Git tracks files, not empty directories, so each folder contains Markdown or oth
 
 ## Repository and deployment
 
-The source repository is [`leferlin/my-hub`](https://github.com/leferlin/my-hub). The existing Cloudflare Worker name and OAuth endpoints intentionally keep their original `personal-hub` addresses for client compatibility. `GITHUB_REPO_OWNER` and `GITHUB_REPO_NAME` configure the live GitHub source.
+The source repository is [`leferlin/my-hub`](https://github.com/leferlin/my-hub). The MCP server runs as the Cloudflare Worker `my-hub-mcp` (`https://my-hub-mcp.leandroferlin5.workers.dev`) and reads and writes this repository live through the GitHub API. `GITHUB_REPO_OWNER` and `GITHUB_REPO_NAME` in `wrangler.jsonc` select the repository.
 
-**After switching repositories:** authorize Cloudflare's `GITHUB_TOKEN` for `leferlin/my-hub` (Contents: read/write), point Cloudflare's Git integration to this repository or deploy it manually, then verify authenticated reads and writes. GitHub App access granted to ChatGPT does not automatically authorize Cloudflare.
+## MCP endpoint
 
-## MCP status
-
-The Cloudflare implementation currently exposes two separate endpoints:
-
-| Endpoint | Purpose | Status |
+| Path | Purpose | Access |
 | --- | --- | --- |
 | `/health` | Health check | Public |
-| `/mcp` | Demo skill discovery and reading | Public, read-only, bundled at build time |
-| `/mcp-admin` | GitHub-backed reading and writing of skills, notes, and modes | Implemented, but requires secrets and integration testing |
+| `/mcp` | GitHub-backed MCP: read, write and delete entries | OAuth 2.1 (GitHub sign-in, single allowlisted user) |
 
-The public `/mcp` endpoint does **not** load the live GitHub repository. Its bundled catalog is refreshed only during deployment. New GitHub files do not automatically appear there.
+OAuth discovery, consent and token routes (`/authorize`, `/callback`, `/oauth/*`, `/.well-known/*`) and optional phone approval (`/phone`) support the `/mcp` endpoint. Scopes: `hub:read`, `hub:write`, `hub:delete`.
 
-The administrative tools use the GitHub API at runtime and produce Git commits when writing files. They require both `MCP_ADMIN_TOKEN` and `GITHUB_TOKEN` configured as Cloudflare secrets. OAuth is implemented behind the `ENABLE_OAUTH` flag and uses Cloudflare KV and GitHub sign-in. Ensure Worker secrets and deployment bindings remain configured after repository migration. Do not treat the admin endpoint as ready for public use.
-
-**Security:** The public demo endpoint has no authentication. Never expose private notes, plans, credentials, or sensitive skills through the demo catalog. Keep secrets out of Git, screenshots, logs, and conversations.
-
-The OAuth-protected endpoint is `/mcp-secure` when enabled. GitHub sign-in provides user identity; the `GITHUB_TOKEN` secret provides separate repository access. Cross-device phone approval is implemented behind `ENABLE_PHONE_APPROVAL`.
+GitHub sign-in only proves identity; the Worker's `GITHUB_TOKEN` secret (Contents: read/write on `leferlin/my-hub`) provides repository access. Keep secrets out of Git, screenshots, logs and conversations.
 
 See [MCP documentation](mcp-server/cloudflare/README.md) and [OAuth setup instructions](mcp-server/cloudflare/OAUTH_SETUP.md).
 

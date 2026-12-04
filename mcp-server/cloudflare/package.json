@@ -4,9 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:catalog": "node scripts/build-catalog.mjs",
-    "dev": "npm run build:catalog && wrangler dev",
-    "deploy": "npm run build:catalog && wrangler deploy",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
     "check": "tsc --noEmit"
   },
   "dependencies": {

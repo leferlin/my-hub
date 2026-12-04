@@ -6,4 +6,4 @@ Examples:
 - [ping.md](ping.md): ping-pong conversation mode
 - [breve.md](breve.md): concise answers
 
-These files live on GitHub. The public MCP currently only exposes the skill catalog bundled at deployment, so modes are **not automatically activated**.
+These files live on GitHub and are read through the `/mcp` endpoint (`list_modes`, `get_mode`). Retrieving a mode does **not** activate it automatically.

@@ -20,7 +20,7 @@ const LOOKUP_LIMIT = 10; // failed attempts per IP; KV is not atomic
 const LOOKUP_WINDOW_SECONDS = 600;
 const LOOKUP_PREFIX = 'phone-lookup-v2:';
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32 chars, avoids 0/O and 1/I
-const PHONE_COOKIE = '__Host-personal-hub-phone-state';
+const PHONE_COOKIE = '__Host-my-hub-phone-state';
 const noStore = {
   'Cache-Control': 'no-store',
   'X-Frame-Options': 'DENY',
@@ -105,7 +105,7 @@ export async function createPair(env: OAuthEnv, details: {
 
 export function renderPairOption(displayedCode: string, handle: string, requestedScopes: string[]) {
   return '<hr><h2>Approve from your personal phone</h2>' +
-    '<p>If GitHub is blocked on this computer, open <strong>https://personal-hub.leandroferlin5.workers.dev/phone</strong> on your phone and enter:</p>' +
+    '<p>If GitHub is blocked on this computer, open <strong>https://my-hub-mcp.leandroferlin5.workers.dev/phone</strong> on your phone and enter:</p>' +
     '<p style="font-size:1.45rem;letter-spacing:.06em"><strong>' + htmlEscape(displayedCode) + '</strong></p>' +
     '<p>Authenticate with GitHub on the phone and approve the request. Keep this computer page open.</p>' +
     '<form method="POST">' +
@@ -148,13 +148,13 @@ export async function phoneLanding(request: Request, env: OAuthEnv) {
   const code = codeNormalize(new URL(request.url).searchParams.get('code') || '');
   const entry = '<form method="GET" action="/phone"><label for="code">Pairing code shown on your computer</label><p><input id="code" name="code" required autocomplete="off" spellcheck="false" maxlength="4" value="' +
     htmlEscape(code) + '" style="font:1.15rem monospace;width:95%;padding:.5rem"></p><button type="submit">Find request</button></form>';
-  if (!/^[2-9A-HJ-NP-Z]{4}$/.test(code)) return page('Approve Personal Hub from phone', '<p>Enter the four-character code displayed on your laptop.</p>' + entry);
+  if (!/^[2-9A-HJ-NP-Z]{4}$/.test(code)) return page('Approve My Hub from phone', '<p>Enter the four-character code displayed on your laptop.</p>' + entry);
   const pair = await env.OAUTH_KV.get<Pair>(PAIR_PREFIX + code, 'json');
   if (!(await lookupAttempt(request, env, !!pair))) return reject('Too many incorrect codes. Try again in 10 minutes.', 429);
   if (!pair) return reject('Pairing code not found or expired.', 404);
   if (pair.status === 'approved') return page('Phone approval complete', '<p>Approved. Return to the original browser page on your computer and select <strong>finish on this computer</strong>.</p>');
   const scopes = pair.scopes.map(x => '<li><code>' + htmlEscape(x) + '</code></li>').join('');
-  return page('Review Personal Hub access', '<p><strong>' + htmlEscape(pair.clientName) + '</strong> is requesting access.</p>' +
+  return page('Review My Hub access', '<p><strong>' + htmlEscape(pair.clientName) + '</strong> is requesting access.</p>' +
     '<p>OAuth callback destination: <strong>' + htmlEscape(pair.redirectHost) + '</strong></p>' +
     '<p>Requested scopes:</p><ul>' + scopes + '</ul>' +
     '<p>Approve only if you initiated the request on the computer and recognize the destination.</p>' +
@@ -202,5 +202,5 @@ export async function completePhoneLogin(request: Request, env: OAuthEnv) {
   const pair = await env.OAUTH_KV.get<Pair>(PAIR_PREFIX + pending.code, 'json');
   if (!pair || pair.status !== 'pending') return reject('The computer pairing request expired.', 410);
   await env.OAUTH_KV.put(PAIR_PREFIX + pending.code, JSON.stringify({ ...pair, status: 'approved', githubUserId: userId } satisfies Pair), { expirationTtl: TTL_SECONDS });
-  return page('Approval complete', '<p>You have authenticated and approved this Personal Hub request. Return to the original authorization page on your computer and click <strong>I approved on my phone — finish on this computer</strong>.</p>', 200, clear);
+  return page('Approval complete', '<p>You have authenticated and approved this My Hub request. Return to the original authorization page on your computer and click <strong>I approved on my phone — finish on this computer</strong>.</p>', 200, clear);
 }

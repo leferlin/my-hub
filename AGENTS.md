@@ -62,7 +62,7 @@ Do not make this mode depend on a separate `_rules.md` file that the server does
 
 ## Names
 
-**My Hub** is the new project name. The actual GitHub repository is still `leandroferlin5/personal-hub` until renamed in GitHub Settings. The existing Cloudflare Worker URL stays unchanged during this migration.
+**My Hub** is the project name. The GitHub repository is `leferlin/my-hub` and the MCP Worker is `my-hub-mcp`.
 
 ## Limitations
 
