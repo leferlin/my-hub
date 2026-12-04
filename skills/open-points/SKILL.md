@@ -13,14 +13,23 @@ Work through a list of open points, in short ping-pong turns, until each one is 
 
 One list can mix types (e.g. a validation plan with checks, steps and a few questions).
 
+## Plans folder
+
+Find the user's plans folder in this order, and say in one line which one you used:
+1. A path given as the argument.
+2. The `PLAN_FOLDER_PATH` environment variable (read it with the shell: `echo $PLAN_FOLDER_PATH`, or `$env:PLAN_FOLDER_PATH` in PowerShell).
+3. The user's own instructions (e.g. a "plans live in …" line in their instruction file).
+4. No file system (web clients): the `plans` category of the user's My Hub, if that MCP server is connected.
+5. Otherwise ask the user for the folder, and suggest setting `PLAN_FOLDER_PATH` once (Windows: `setx PLAN_FOLDER_PATH "<folder>"`, then restart the editor and terminals; macOS/Linux: `export PLAN_FOLDER_PATH="<folder>"` in the shell profile).
+
 ## Find the list
 
 1. Plan, in this order:
    - `$ARGUMENTS` if given (a path, a topic or a list name to look up);
    - otherwise the plan or list **in the current conversation**: the one just created, edited or being discussed (if several, the most recent one). Say in one line which one you picked;
-   - otherwise ask which one, listing the candidates in `C:\Users\ferlinle\source\plans\`.
+   - otherwise ask which one, listing the candidates in the plans folder (see "Plans folder").
 
-   Plans live in `C:\Users\ferlinle\source\plans\`. Folders have a `README.md` index (e.g. `price-override/README.md`): read it first, then only the file(s) for the topic.
+   Folders in the plans folder have a `README.md` index (e.g. `price-override/README.md`): read it first, then only the file(s) for the topic.
 2. Collect the points from the plan: "Open questions" / "Decisions" sections, OQ tables, checklists, validation or test plans, items marked open / in progress / to decide / to do / to check. Keep the plan's own numbering (OQ-2, decision 4.4, item 7, …) as a reference.
 3. If there's no plan or no points yet, build the list from the conversation and save it (see "Save the list").
 
