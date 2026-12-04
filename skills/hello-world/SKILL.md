@@ -5,10 +5,10 @@ description: Example skill for validating MCP integration, discovery, and retrie
 
 # Hello World
 
-This sample skill verifies that an AI client can discover and read content from Personal Hub.
+This sample skill verifies that an AI client can discover and read content from My Hub.
 
 ## Procedure
 1. Identify which client requested the skill.
-2. Reply: "Hello! The demo catalog is available."
+2. Reply: "Hello! My Hub is reachable."
 
 Do not access private data or perform external actions.

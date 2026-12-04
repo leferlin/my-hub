@@ -4,7 +4,7 @@ import { createGitHubMcpServer, type Secrets } from './admin';
 import { createPair, renderPairOption, finishPair, phoneLanding, startPhoneLogin, completePhoneLogin } from './phone-approval';
 
 const ORIGIN = 'https://my-hub-mcp.leandroferlin5.workers.dev';
-const RESOURCE = `${ORIGIN}/mcp-secure`;
+const RESOURCE = `${ORIGIN}/mcp`;
 const CALLBACK = `${ORIGIN}/callback`;
 const SCOPES = ['hub:read', 'hub:write', 'hub:delete', 'offline_access'];
 
@@ -63,7 +63,7 @@ export async function sha256Base64Url(value: string) {
 export async function exchangeGitHubIdentity(env: OAuthEnv, code: string, verifier: string) {
   const exchange = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
-    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'personal-hub-mcp' },
+    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'my-hub-mcp' },
     body: JSON.stringify({
       client_id: env.GITHUB_CLIENT_ID,
       client_secret: env.GITHUB_CLIENT_SECRET,
@@ -76,12 +76,12 @@ export async function exchangeGitHubIdentity(env: OAuthEnv, code: string, verifi
   const token = await exchange.json() as { access_token?: string; error?: string };
   if (!token.access_token || token.error) throw new Error('GitHub did not issue an identity token');
   const identity = await fetch('https://api.github.com/user', {
-    headers: { Authorization: `Bearer ${token.access_token}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'personal-hub-mcp' }
+    headers: { Authorization: `Bearer ${token.access_token}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'my-hub-mcp' }
   });
   if (!identity.ok) throw new Error('GitHub identity verification failed');
   const person = await identity.json() as { id?: number };
   if (!person.id || String(person.id) !== env.ALLOWED_GITHUB_USER_ID) {
-    throw new Error('This GitHub identity is not authorized to use Personal Hub');
+    throw new Error('This GitHub identity is not authorized to use My Hub');
   }
   // Do not persist or forward the GitHub identity token.
   return String(person.id);
@@ -120,7 +120,7 @@ async function handleAuthorization(request: Request, env: OAuthEnv) {
           scopes: details.scope as string[]
         })
       : null;
-    const html = `<p><strong>${clientName}</strong> is requesting access to Personal Hub.</p>
+    const html = `<p><strong>${clientName}</strong> is requesting access to My Hub.</p>
 <p>Client domain: ${clientDomain || 'Unverified/self-registered client'}</p>
 <p>Token destination: <strong>${redirectHost}</strong></p>
 ${warning}<p>Requested permissions:</p><ul>${permissions}</ul>
@@ -130,7 +130,7 @@ ${warning}<p>Requested permissions:</p><ul>${permissions}</ul>
     // beginConsent() sets a per-transaction __Host- binding cookie; copying,
     // reconstructing or dropping those headers can break approval.
     consent.headers.set('Content-Type', 'text/html; charset=utf-8');
-    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize Personal Hub</title></head><body style="font:16px system-ui;max-width:640px;margin:4rem auto;padding:1rem"><h1>Authorize Personal Hub</h1>${html}</body></html>`, {
+    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize My Hub</title></head><body style="font:16px system-ui;max-width:640px;margin:4rem auto;padding:1rem"><h1>Authorize My Hub</h1>${html}</body></html>`, {
       headers: consent.headers,
     });
   }
@@ -212,8 +212,8 @@ const protectedHandler = {
   }
 };
 
-export const personalHubOAuth = new OAuthProvider<OAuthEnv>({
-  apiRoute: '/mcp-secure',
+export const hubOAuth = new OAuthProvider<OAuthEnv>({
+  apiRoute: '/mcp',
   apiHandler: protectedHandler,
   defaultHandler,
   authorizeEndpoint: '/authorize',
