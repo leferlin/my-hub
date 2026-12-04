@@ -1,7 +1,7 @@
-import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
+import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
-export type Secrets = { GITHUB_TOKEN?: string; MCP_ADMIN_TOKEN?: string; GITHUB_REPO_OWNER?: string; GITHUB_REPO_NAME?: string };
+export type Secrets = { GITHUB_TOKEN?: string; GITHUB_REPO_OWNER?: string; GITHUB_REPO_NAME?: string };
 const kinds = ['skill', 'note', 'mode', 'plan', 'task', 'procedure', 'knowledge', 'workflow', 'script'] as const;
 type Kind = typeof kinds[number];
 const folders: Record<Kind, string> = {
@@ -52,7 +52,7 @@ async function github(env: Secrets, method: string, path: string, payload?: unkn
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'personal-hub-mcp',
+      'User-Agent': 'my-hub-mcp',
       ...(payload ? { 'Content-Type': 'application/json' } : {})
     },
     ...(payload ? { body: JSON.stringify(payload) } : {})
@@ -82,7 +82,7 @@ export function createGitHubMcpServer(env: Secrets, scopes: readonly string[] = 
   if (!canRead) throw new Error('Missing hub:read scope');
   const server = new McpServer(
     {
-      name: 'my-hub-secure',
+      name: 'my-hub',
       version: '0.4.0',
       description: 'My Hub: private remote GitHub-backed knowledge, reusable agent skills and behavioral modes.'
     },
@@ -134,7 +134,7 @@ export function createGitHubMcpServer(env: Secrets, scopes: readonly string[] = 
     } catch (e) { return failed(e); }
   });
   server.registerTool('list_entries', {
-    description: 'List entries in any Personal Hub category from the live private GitHub repository.',
+    description: 'List entries in any My Hub category from the live private GitHub repository.',
     inputSchema: z.object({ kind: kindSchema })
   }, async ({ kind }) => {
     try {
@@ -147,7 +147,7 @@ export function createGitHubMcpServer(env: Secrets, scopes: readonly string[] = 
     } catch (e) { return failed(e); }
   });
   server.registerTool('get_entry_metadata', {
-    description: 'Get the current GitHub SHA for any Personal Hub entry before updating or deleting.',
+    description: 'Get the current GitHub SHA for any My Hub entry before updating or deleting.',
     inputSchema: z.object({ kind: kindSchema, slug: slugSchema })
   }, async ({ kind, slug }) => {
     try { return result(await loadEntry(env, kind, slug)); } catch (e) { return failed(e); }
@@ -200,7 +200,7 @@ export function createGitHubMcpServer(env: Secrets, scopes: readonly string[] = 
     const singular = kind;
     const plural = toolPlural[kind];
     server.registerTool(`list_${plural}`, {
-      description: `List available ${plural} in Personal Hub from live GitHub. Use this when the user asks which ${plural} exist.`,
+      description: `List available ${plural} in My Hub from live GitHub. Use this when the user asks which ${plural} exist.`,
       inputSchema: z.object({})
     }, async () => {
       try {
@@ -236,18 +236,4 @@ export function createGitHubMcpServer(env: Secrets, scopes: readonly string[] = 
 
   }
   return server;
-}
-export async function serveAdminMcp(request: Request, env: Secrets): Promise<Response> {
-  if (!env.MCP_ADMIN_TOKEN || !env.GITHUB_TOKEN) {
-    return new Response('Admin MCP not configured', { status: 503 });
-  }
-  const authorization = request.headers.get('authorization');
-  if (!authorization || authorization !== `Bearer ${env.MCP_ADMIN_TOKEN}`) {
-    return new Response('Unauthorized', {
-      status: 401,
-      headers: { 'WWW-Authenticate': 'Bearer realm="personal-hub-admin"', 'Cache-Control': 'no-store' }
-    });
-  }
-  // Instantiate the admin server only after authentication; no admin tools are public.
-  return createMcpHandler(() => createGitHubMcpServer(env)).fetch(request);
 }
