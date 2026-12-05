@@ -1,5 +1,7 @@
 import { hubOAuth, type OAuthEnv } from './oauth';
 
+export { PairStore } from './pair-store';
+
 // Single MCP endpoint: /mcp is OAuth 2.1 protected and backed by live GitHub content.
 const OAUTH_PATHS = new Set(['/mcp', '/authorize', '/callback', '/phone', '/phone/start']);
 

@@ -10,6 +10,7 @@ const SCOPES = ['hub:read', 'hub:write', 'hub:delete', 'offline_access'];
 
 export interface OAuthEnv extends Secrets {
   OAUTH_KV: KVNamespace;
+  PAIR_STORE: DurableObjectNamespace<import('./pair-store').PairStore>;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
   ALLOWED_GITHUB_USER_ID?: string;

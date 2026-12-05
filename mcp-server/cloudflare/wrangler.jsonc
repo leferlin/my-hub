@@ -13,6 +13,12 @@
       "id": "7647c9ffce794ee4a876e070d51f98e6"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "PAIR_STORE", "class_name": "PairStore" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PairStore"] }
+  ],
   "vars": {
     "ALLOWED_GITHUB_USER_ID": "8541968",
     "GITHUB_REPO_OWNER": "leferlin",
