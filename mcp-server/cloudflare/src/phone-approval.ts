@@ -38,6 +38,12 @@ type Pair = {
 };
 type PhoneState = { code: string; verifier: string };
 
+function pairs(env: OAuthEnv) {
+  return env.PAIR_STORE.get(env.PAIR_STORE.idFromName('pairs'));
+}
+async function readJson<T>(env: OAuthEnv, key: string): Promise<T | null> {
+  return (await pairs(env).get(key)) as T | null;
+}
 function htmlEscape(s: string) {
   return s.replace(/[&<>"']/g, x => '&#' + x.charCodeAt(0) + ';');
 }
@@ -63,15 +69,7 @@ async function lookupAttempt(request: Request, env: OAuthEnv, valid: boolean): P
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
   const identifier = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-  const key = LOOKUP_PREFIX + identifier;
-  const count = Number((await env.OAUTH_KV.get(key)) || '0');
-  if (count >= LOOKUP_LIMIT) return false;
-  // Count only invalid guesses; ordinary review + submit of a valid code
-  // must not burn through the allowance. Keep a short TTL to limit lockouts.
-  if (!valid) {
-    await env.OAUTH_KV.put(key, String(count + 1), { expirationTtl: LOOKUP_WINDOW_SECONDS });
-  }
-  return true;
+  return pairs(env).attempt(LOOKUP_PREFIX + identifier, LOOKUP_LIMIT, LOOKUP_WINDOW_SECONDS, valid);
 }
 function strongNonce() {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
@@ -87,19 +85,14 @@ export async function createPair(env: OAuthEnv, details: {
   redirectHost: string;
   scopes: string[];
 }) {
-  // Avoid overwriting an existing live pairing (KV lookup is not atomic).
+  // Atomic allocation: never overwrite an existing live pairing.
   let code = '';
-  for (let attempt = 0; attempt < 12; attempt++) {
+  for (let attempt = 0; attempt < 12 && !code; attempt++) {
     const candidate = createCode();
-    if (!(await env.OAUTH_KV.get(PAIR_PREFIX + candidate))) {
-      code = candidate;
-      break;
-    }
+    const pair: Pair = { ...details, status: 'pending' };
+    if (await pairs(env).create(PAIR_PREFIX + candidate, pair, TTL_SECONDS)) code = candidate;
   }
   if (!code) throw new Error('Could not allocate a free pairing identifier');
-  await env.OAUTH_KV.put(PAIR_PREFIX + code, JSON.stringify({
-    ...details, status: 'pending'
-  } satisfies Pair), { expirationTtl: TTL_SECONDS });
   return { code, displayedCode: prettyCode(code) };
 }
 
@@ -123,16 +116,22 @@ export async function finishPair(
   codeRaw: string
 ): Promise<Response> {
   const code = codeNormalize(codeRaw);
-  const pair = await env.OAUTH_KV.get<Pair>(PAIR_PREFIX + code, 'json');
+  const pair = await readJson<Pair>(env, PAIR_PREFIX + code);
   if (!pair || pair.handle !== handle) return reject('This pairing request expired. Restart authorization.', 410);
   if (pair.status !== 'approved' || pair.githubUserId !== env.ALLOWED_GITHUB_USER_ID) {
-    return reject('Not approved yet. Finish GitHub authentication and approval on your phone, then try again.', 409);
+    return page('Phone approval',
+      '<p>Not approved yet. Finish GitHub authentication and approval on your phone, then try again.</p>' +
+      '<form method="POST">' +
+      '<input type="hidden" name="handle" value="' + htmlEscape(handle) + '">' +
+      '<input type="hidden" name="phone_code" value="' + htmlEscape(code) + '">' +
+      pair.scopes.map(x => '<input type="hidden" name="scope" value="' + htmlEscape(x) + '">').join('') +
+      '<button name="decision" value="phone-complete">Try again</button></form>', 409);
   }
   // This SDK call verifies the original laptop browser's consent binding cookie.
   // Never issue authorization codes just because a pairing code was approved.
   const approved = await env.OAUTH_PROVIDER.approveConsent(request, handle, { scope: pair.scopes });
   // Prevent accidental multiple completion attempts; consent handle itself is single-use.
-  await env.OAUTH_KV.delete(PAIR_PREFIX + code);
+  await pairs(env).delete(PAIR_PREFIX + code);
   const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
     request: approved.request,
     userId: 'user-001',
@@ -149,7 +148,7 @@ export async function phoneLanding(request: Request, env: OAuthEnv) {
   const entry = '<form method="GET" action="/phone"><label for="code">Pairing code shown on your computer</label><p><input id="code" name="code" required autocomplete="off" spellcheck="false" maxlength="4" value="' +
     htmlEscape(code) + '" style="font:1.15rem monospace;width:95%;padding:.5rem"></p><button type="submit">Find request</button></form>';
   if (!/^[2-9A-HJ-NP-Z]{4}$/.test(code)) return page('Approve My Hub from phone', '<p>Enter the four-character code displayed on your laptop.</p>' + entry);
-  const pair = await env.OAUTH_KV.get<Pair>(PAIR_PREFIX + code, 'json');
+  const pair = await readJson<Pair>(env, PAIR_PREFIX + code);
   if (!(await lookupAttempt(request, env, !!pair))) return reject('Too many incorrect codes. Try again in 10 minutes.', 429);
   if (!pair) return reject('Pairing code not found or expired.', 404);
   if (pair.status === 'approved') return page('Phone approval complete', '<p>Approved. Return to the original browser page on your computer and select <strong>finish on this computer</strong>.</p>');
@@ -167,7 +166,7 @@ export async function startPhoneLogin(request: Request, env: OAuthEnv) {
   const form = await request.formData();
   const code = codeNormalize(String(form.get('code') || ''));
   if (!/^[2-9A-HJ-NP-Z]{4}$/.test(code)) return reject('Invalid pairing code.');
-  const pair = await env.OAUTH_KV.get<Pair>(PAIR_PREFIX + code, 'json');
+  const pair = await readJson<Pair>(env, PAIR_PREFIX + code);
   if (!(await lookupAttempt(request, env, !!pair))) return reject('Too many incorrect codes. Try again in 10 minutes.', 429);
   if (!pair || pair.status !== 'pending') return reject('This pairing request is no longer pending.', 410);
   if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.ALLOWED_GITHUB_USER_ID) {
@@ -176,7 +175,7 @@ export async function startPhoneLogin(request: Request, env: OAuthEnv) {
   const nonce = strongNonce();
   const state = 'ph_' + nonce;
   const verifier = crypto.randomUUID() + crypto.randomUUID();
-  await env.OAUTH_KV.put(STATE_PREFIX + state, JSON.stringify({ code, verifier } satisfies PhoneState), { expirationTtl: TTL_SECONDS });
+  await pairs(env).put(STATE_PREFIX + state, { code, verifier }, TTL_SECONDS);
   const headers = new Headers({ Location: githubAuthorizationUrl(env, state, await sha256Base64Url(verifier)) });
   headers.append('Set-Cookie', PHONE_COOKIE + '=' + state + '; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600');
   headers.set('Cache-Control', 'no-store');
@@ -191,16 +190,16 @@ export async function completePhoneLogin(request: Request, env: OAuthEnv) {
   if (!state.startsWith('ph_') || !cookie || cookie.slice(PHONE_COOKIE.length + 1) !== state) {
     return reject('Phone sign-in session missing or invalid. Restart with a new pairing code.', 403);
   }
-  const pending = await env.OAUTH_KV.get<PhoneState>(STATE_PREFIX + state, 'json');
+  const pending = await readJson<PhoneState>(env, STATE_PREFIX + state);
   if (!pending) return reject('Phone sign-in expired or already completed.', 410);
-  await env.OAUTH_KV.delete(STATE_PREFIX + state);
+  await pairs(env).delete(STATE_PREFIX + state);
   const clear = { 'Set-Cookie': PHONE_COOKIE + '=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' };
   if (url.searchParams.get('error') || !url.searchParams.get('code')) {
     return page('GitHub login canceled', '<p>Access was not granted.</p>', 403, clear);
   }
   const userId = await exchangeGitHubIdentity(env, url.searchParams.get('code')!, pending.verifier);
-  const pair = await env.OAUTH_KV.get<Pair>(PAIR_PREFIX + pending.code, 'json');
+  const pair = await readJson<Pair>(env, PAIR_PREFIX + pending.code);
   if (!pair || pair.status !== 'pending') return reject('The computer pairing request expired.', 410);
-  await env.OAUTH_KV.put(PAIR_PREFIX + pending.code, JSON.stringify({ ...pair, status: 'approved', githubUserId: userId } satisfies Pair), { expirationTtl: TTL_SECONDS });
+  await pairs(env).put(PAIR_PREFIX + pending.code, { ...pair, status: 'approved', githubUserId: userId }, TTL_SECONDS);
   return page('Approval complete', '<p>You have authenticated and approved this My Hub request. Return to the original authorization page on your computer and click <strong>I approved on my phone — finish on this computer</strong>.</p>', 200, clear);
 }

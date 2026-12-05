@@ -36,6 +36,6 @@ npm run deploy
 
 Set Cloudflare secrets `GITHUB_TOKEN` (PAT for `leferlin/my-hub`, Contents read/write), `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
 
-Wrangler variables include `GITHUB_REPO_OWNER`, `GITHUB_REPO_NAME`, `ALLOWED_GITHUB_USER_ID`, `ENABLE_OAUTH`, and `ENABLE_PHONE_APPROVAL`. `OAUTH_KV` provides OAuth state. Do not commit secrets.
+Wrangler variables include `GITHUB_REPO_OWNER`, `GITHUB_REPO_NAME`, `ALLOWED_GITHUB_USER_ID`, `ENABLE_OAUTH`, and `ENABLE_PHONE_APPROVAL`. `OAUTH_KV` provides OAuth state; the `PAIR_STORE` Durable Object (declared in `wrangler.jsonc`, created by the first deploy's migration) holds phone-approval pairing state. Do not commit secrets.
 
 **Release gate:** typecheck, health, authenticated list/get, create/update with SHA, and OAuth scope checks. Keep the currently deployed Worker untouched until these pass.

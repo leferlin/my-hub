@@ -110,7 +110,7 @@ Expected flow:
 Technical properties:
 - The laptop still uses the normal OAuth authorization code/PKCE flow; VS Code requires no plugin or device-grant support.
 - No GitHub password, GitHub token, My Hub token, or authorization code is transferred between phone and laptop.
-- Pairing identifiers are four characters long (20 bits of entropy), stored with a short TTL in `OAUTH_KV`. Code lookups have best-effort per-IP throttling (five lookups per 10 minutes), though KV counters are not atomic and are not a substitute for edge rate limiting. The GitHub callback uses its own one-time `state` and browser-bound cookie.
+- Pairing identifiers are four characters long (20 bits of entropy), stored with a short TTL in the `PAIR_STORE` Durable Object (strongly consistent, unlike KV). Code lookups have best-effort per-IP throttling (five lookups per 10 minutes), and the counters are atomic, but this is not a substitute for edge rate limiting. The GitHub callback uses its own one-time `state` and browser-bound cookie.
 - Only the configured numeric `ALLOWED_GITHUB_USER_ID` can authorize; the laptop must also possess its original browser-bound consent cookie.
 - Phone approval grants exactly the scopes shown on the pairing page. It does not expand the client's requested permissions.
 - This implementation intentionally keeps consent before the identity-provider redirect, following Cloudflare's shared-upstream OAuth guidance.
