@@ -8,7 +8,8 @@ Lista viva de skills, MCPs e ferramentas a avaliar para o Flow Hub, a DR7 e o us
 
 ## Como usar
 
-- `[ ]` = a analisar; `[x]` = analisada. Ao concluir, acrescentar no fim da linha: `→ adotar`, `→ testar` ou `→ descartar`, com o motivo.
+- `[x]` = escolhida; `[ ]` = não escolhida ou ainda a analisar.
+- Depois da análise, anotar o motivo no fim da linha: `→ escolhida: motivo` ou `→ descartada: motivo`. Sem anotação = ainda não analisada.
 - Nota de 0 a 10: triagem inicial feita pelo Claude (utilidade para o Flow Hub e a DR7, manutenção, maturidade), com base em descrição, estrelas e última atualização. Nada foi instalado e nenhum código foi lido.
 - Formato de item novo: `- [ ] **nota** [Nome](link): descrição. ⭐estrelas`. Usar `**?**` se ainda não tiver nota.
 - Antes de instalar: ler o `SKILL.md` e os scripts, e conferir a licença.
