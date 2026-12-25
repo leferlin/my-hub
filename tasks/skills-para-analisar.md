@@ -4,6 +4,8 @@ Lista viva de skills, MCPs e ferramentas a avaliar para o Flow Hub, a DR7 e o us
 
 - Criada em: 2026-12-25
 - Origem dos 60 primeiros: carrossel do Instagram de @matheushunoff, com nomes e links corrigidos
+- **Lista interativa (onde se marcam as escolhidas):** https://claude.ai/artifact/8BB6hCCE9oAh1RFSD6wv62
+  - Para o Claude ler: artifact `3a1ba1ab-e212-4240-840f-c13df2ab3217`, coleções `picks` (`{id}: {on}`) e `added` (itens novos: name, url, desc, note, stars, cat). Os checkboxes abaixo são uma cópia; vale o que está na lista interativa.
 - Dados do GitHub (estrelas, atividade): 2026-12-25
 
 ## Como usar
